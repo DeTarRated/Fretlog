@@ -6,6 +6,7 @@ import {
   ExternalLink,
   FileAudio2,
   Heart,
+  Link2,
   Minus,
   Pause,
   Pencil,
@@ -24,6 +25,8 @@ import { GuitarProViewer } from './GuitarProViewer';
 interface TabLibraryViewProps {
   tabs: GuitarTab[];
   darkMode: boolean;
+  selectedTabId?: string;
+  onSelectTab: (tabId: string, replace?: boolean) => void;
   onSaveTab: (tab: GuitarTab) => void;
   onDeleteTab: (id: string) => void;
   onToggleFavorite: (id: string) => void;
@@ -69,6 +72,8 @@ function createEmptyTab(): GuitarTab {
 export function TabLibraryView({
   tabs,
   darkMode,
+  selectedTabId,
+  onSelectTab,
   onSaveTab,
   onDeleteTab,
   onToggleFavorite,
@@ -77,11 +82,11 @@ export function TabLibraryView({
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<TabCategory | 'all'>('all');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
-  const [selectedId, setSelectedId] = useState<string>('song-chronostasis');
 
   // Reader controls (for text tabs)
   const [fontSize, setFontSize] = useState<number>(14);
   const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [autoScroll, setAutoScroll] = useState(false);
   const [scrollSpeed, setScrollSpeed] = useState<number>(28);
   const tabReaderRef = useRef<HTMLDivElement | null>(null);
@@ -115,7 +120,18 @@ export function TabLibraryView({
   }, [tabs, search, categoryFilter, onlyFavorites]);
 
   const activeTab =
-    filteredTabs.find((t) => t.id === selectedId) ?? filteredTabs[0] ?? tabs[0] ?? null;
+    filteredTabs.find((t) => t.id === selectedTabId) ??
+    tabs.find((t) => t.id === selectedTabId) ??
+    filteredTabs[0] ??
+    tabs[0] ??
+    null;
+
+  // Ensure URL reflects the active tab when landing on bare #/tabs
+  useEffect(() => {
+    if (activeTab && selectedTabId !== activeTab.id) {
+      onSelectTab(activeTab.id, true);
+    }
+  }, [activeTab?.id, selectedTabId, onSelectTab]);
 
   const isGpTab = activeTab?.format === 'gp' && Boolean(activeTab.gpUrl || activeTab.gpStorageId);
 
@@ -212,7 +228,7 @@ export function TabLibraryView({
     };
 
     onSaveTab(saved);
-    setSelectedId(saved.id);
+    onSelectTab(saved.id);
     setEditingTab(null);
   };
 
@@ -260,7 +276,7 @@ export function TabLibraryView({
       };
 
       onSaveTab(newTab);
-      setSelectedId(newTab.id);
+      onSelectTab(newTab.id);
     } finally {
       setImportingGp(false);
     }
@@ -280,6 +296,18 @@ export function TabLibraryView({
       await navigator.clipboard.writeText(activeTab.content);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // Clipboard fallback ignored
+    }
+  };
+
+  const handleCopyLink = async () => {
+    if (!activeTab) return;
+    const shareUrl = `${window.location.origin}${window.location.pathname}#/tabs/${encodeURIComponent(activeTab.id)}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 1800);
     } catch {
       // Clipboard fallback ignored
     }
@@ -444,7 +472,7 @@ export function TabLibraryView({
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setSelectedId(tab.id)}
+                    onClick={() => onSelectTab(tab.id)}
                     className={`w-full px-4 py-3.5 text-left transition cursor-pointer ${
                       isSelected
                         ? 'bg-[var(--accent-soft)]/55 border-l-2 border-l-[var(--accent)]'
@@ -516,6 +544,19 @@ export function TabLibraryView({
                 </div>
 
                 <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-2 text-xs transition cursor-pointer ${
+                      copiedLink
+                        ? 'border-[var(--sage)] bg-[var(--sage-soft)] text-[var(--sage)]'
+                        : 'bg-[var(--surface-elevated)] text-[var(--ink-secondary)] hover:text-[var(--ink)]'
+                    }`}
+                    title="复制这首谱的直达链接"
+                  >
+                    {copiedLink ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
+                    <span className="hidden sm:inline">{copiedLink ? '已复制链接' : '直达链接'}</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => onToggleFavorite(activeTab.id)}

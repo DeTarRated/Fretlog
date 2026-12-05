@@ -27,14 +27,13 @@ npm run dev
 
 ## 构建与部署到自定义域名
 
-### 方式一：GitHub Pages + 自定义域名（`yumemuy.top`）
-1. 项目已内置 `public/CNAME`（`yumemuy.top`）及 GitHub Actions 部署脚本 `.github/workflows/deploy.yml`。
-2. 推送至 `https://github.com/DeTarRated/Fretlog` 的 `main` 分支后，在仓库 `Settings → Pages` 中将 **Source** 设为 **GitHub Actions**，并在 **Custom domain** 填入 `yumemuy.top`（勾选 **Enforce HTTPS**）。
-3. 在域名 DNS 服务商处为根域名 `@` 添加 GitHub Pages 的 4 条 `A` 记录（可选同时配置 `www` 的 `CNAME` 指向 `detarrated.github.io`）：
-   - `185.199.108.153`
-   - `185.199.109.153`
-   - `185.199.110.153`
-   - `185.199.111.153`
+### 方式一：GitHub Pages + 自定义子域名（`guitar.yumemuy.top`）
+1. 项目已内置 `public/CNAME`（`guitar.yumemuy.top`）及 GitHub Actions 部署脚本 `.github/workflows/deploy.yml`。
+2. 推送至 `https://github.com/DeTarRated/Fretlog` 的 `main` 分支后，在仓库 `Settings → Pages` 中将 **Source** 设为 **GitHub Actions**，并在 **Custom domain** 填入 `guitar.yumemuy.top`（勾选 **Enforce HTTPS**）。
+3. 在域名 DNS 服务商处添加一条 `CNAME` 记录：
+   - 类型：`CNAME`
+   - 主机记录：`guitar`
+   - 记录值：`detarrated.github.io`
 
 ### 方式二：Cloudflare Pages / Vercel
 直接连接 GitHub 仓库即可，构建命令 `npm run build`，输出目录 `dist`，绑定自定义域名即生效。

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   BookOpen,
   FileMusic,
@@ -10,6 +10,7 @@ import {
 import { INITIAL_TABS } from './data/tabs';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import type { ChordChangeRecord, GuitarTab, NavTab, PracticeLogEntry } from './types';
+import { buildHash, parseHash, type AppRoute } from './utils/hashRouter';
 import { ChordsView } from './components/ChordsView';
 import { PracticeStudioView } from './components/PracticeStudioView';
 import { StudyPlanView } from './components/StudyPlanView';
@@ -35,7 +36,7 @@ const INITIAL_LOGS: PracticeLogEntry[] = [
 ];
 
 export function App() {
-  const [activeNav, setActiveNav] = useLocalStorage<NavTab>('fretlog:nav', 'plan');
+  const [route, setRoute] = useState<AppRoute>(() => parseHash(window.location.hash));
   const [darkMode, setDarkMode] = useLocalStorage<boolean>('fretlog:dark', false);
   const [completedDays, setCompletedDays] = useLocalStorage<string[]>('fretlog:days', []);
   const [completedChecks, setCompletedChecks] = useLocalStorage<string[]>('fretlog:checks', []);
@@ -44,6 +45,39 @@ export function App() {
   const [chordRecords, setChordRecords] = useLocalStorage<ChordChangeRecord[]>(
     'fretlog:chord-records',
     []
+  );
+
+  // Sync URL hash on initial visit and respond to browser Back/Forward
+  useEffect(() => {
+    if (!window.location.hash) {
+      window.history.replaceState(null, '', buildHash(route.nav, route.tabId));
+    }
+
+    const onHashChange = () => {
+      setRoute(parseHash(window.location.hash));
+    };
+
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const navigate = useCallback((nav: NavTab, tabId?: string, replace = false) => {
+    const nextHash = buildHash(nav, tabId);
+    setRoute({ nav, tabId });
+    if (window.location.hash !== nextHash) {
+      if (replace) {
+        window.history.replaceState(null, '', nextHash);
+      } else {
+        window.location.hash = nextHash;
+      }
+    }
+  }, []);
+
+  const handleSelectTab = useCallback(
+    (tabId: string, replace = false) => {
+      navigate('tabs', tabId, replace);
+    },
+    [navigate]
   );
 
   useEffect(() => {
@@ -62,6 +96,25 @@ export function App() {
       return prev;
     });
   }, [setTabs]);
+
+  // Update document title dynamically for clean browser bookmarks & history
+  useEffect(() => {
+    const baseTitle = 'Fretlog — 电吉他学习志';
+    if (route.nav === 'tabs' && route.tabId) {
+      const matched = tabs.find((t) => t.id === route.tabId);
+      if (matched) {
+        document.title = `${matched.title} · ${baseTitle}`;
+        return;
+      }
+    }
+    const navLabels: Record<NavTab, string> = {
+      plan: '学习路线',
+      tabs: 'TAB 谱库',
+      chords: '指型图谱',
+      studio: '练习台',
+    };
+    document.title = `${navLabels[route.nav]} · ${baseTitle}`;
+  }, [route, tabs]);
 
   const toggleDay = (id: string) => {
     setCompletedDays((prev) =>
@@ -86,7 +139,13 @@ export function App() {
   };
 
   const handleDeleteTab = (id: string) => {
-    setTabs((prev) => prev.filter((t) => t.id !== id));
+    setTabs((prev) => {
+      const next = prev.filter((t) => t.id !== id);
+      if (route.nav === 'tabs' && route.tabId === id) {
+        navigate('tabs', next[0]?.id, true);
+      }
+      return next;
+    });
   };
 
   const handleToggleFavorite = (id: string) => {
@@ -125,12 +184,19 @@ export function App() {
       <header className="sticky top-0 z-30 border-b bg-[var(--bg)]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
           {/* Wordmark */}
-          <button
-            type="button"
-            onClick={() => setActiveNav('plan')}
-            className="flex items-center gap-2.5 text-left cursor-pointer"
+          <a
+            href="#/plan"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('plan');
+            }}
+            className="flex items-center gap-2.5 text-left"
           >
-            <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-7 w-7 rounded-md" />
+            <img
+              src={`${import.meta.env.BASE_URL}favicon.svg`}
+              alt=""
+              className="h-7 w-7 rounded-md"
+            />
             <div>
               <div className="font-serif-editorial text-xl leading-none tracking-tight text-[var(--ink)]">
                 Fretlog
@@ -139,18 +205,28 @@ export function App() {
                 ELECTRIC GUITAR JOURNAL
               </div>
             </div>
-          </button>
+          </a>
 
           {/* Desktop Navigation */}
           <nav className="hidden items-center gap-1 rounded-xl border bg-[var(--surface)] p-1 md:flex">
             {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-              const active = activeNav === id;
+              const active = route.nav === id;
+              const href = buildHash(
+                id,
+                id === 'tabs' ? route.tabId ?? 'song-chronostasis' : undefined
+              );
               return (
-                <button
+                <a
                   key={id}
-                  type="button"
-                  onClick={() => setActiveNav(id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                  href={href}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate(
+                      id,
+                      id === 'tabs' ? route.tabId ?? 'song-chronostasis' : undefined
+                    );
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
                     active
                       ? 'bg-[var(--ink)] text-[var(--bg)]'
                       : 'text-[var(--ink-secondary)] hover:text-[var(--ink)]'
@@ -158,7 +234,7 @@ export function App() {
                 >
                   <Icon className="h-3.5 w-3.5" />
                   <span>{label}</span>
-                </button>
+                </a>
               );
             })}
           </nav>
@@ -178,19 +254,29 @@ export function App() {
         {/* Mobile Navigation */}
         <nav className="flex items-center justify-around border-t bg-[var(--surface)] px-2 py-1.5 md:hidden">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-            const active = activeNav === id;
+            const active = route.nav === id;
+            const href = buildHash(
+              id,
+              id === 'tabs' ? route.tabId ?? 'song-chronostasis' : undefined
+            );
             return (
-              <button
+              <a
                 key={id}
-                type="button"
-                onClick={() => setActiveNav(id)}
-                className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] font-medium transition cursor-pointer ${
+                href={href}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate(
+                    id,
+                    id === 'tabs' ? route.tabId ?? 'song-chronostasis' : undefined
+                  );
+                }}
+                className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] font-medium transition ${
                   active ? 'text-[var(--accent)]' : 'text-[var(--ink-muted)]'
                 }`}
               >
                 <Icon className="h-4 w-4" />
                 <span>{label}</span>
-              </button>
+              </a>
             );
           })}
         </nav>
@@ -198,21 +284,25 @@ export function App() {
 
       {/* Main Content */}
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-8 sm:px-6">
-        {activeNav === 'plan' && (
+        {route.nav === 'plan' && (
           <StudyPlanView
             completedDays={completedDays}
             onToggleDay={toggleDay}
             completedChecks={completedChecks}
             onToggleCheck={toggleCheck}
-            onNavigate={setActiveNav}
+            onNavigate={(nav) =>
+              navigate(nav, nav === 'tabs' ? 'song-chronostasis' : undefined)
+            }
             totalTabsCount={tabs.length}
           />
         )}
 
-        {activeNav === 'tabs' && (
+        {route.nav === 'tabs' && (
           <TabLibraryView
             tabs={tabs}
             darkMode={darkMode}
+            selectedTabId={route.tabId}
+            onSelectTab={handleSelectTab}
             onSaveTab={handleSaveTab}
             onDeleteTab={handleDeleteTab}
             onToggleFavorite={handleToggleFavorite}
@@ -220,9 +310,9 @@ export function App() {
           />
         )}
 
-        {activeNav === 'chords' && <ChordsView />}
+        {route.nav === 'chords' && <ChordsView />}
 
-        {activeNav === 'studio' && (
+        {route.nav === 'studio' && (
           <PracticeStudioView
             logs={logs}
             onAddLog={handleAddLog}
@@ -236,9 +326,9 @@ export function App() {
       {/* Quiet Editorial Footer */}
       <footer className="border-t py-6">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-xs text-[var(--ink-muted)] sm:flex-row sm:px-6">
-          <span>Fretlog · 个人电吉他学习志与 TAB 谱库</span>
+          <span>Fretlog · guitar.yumemuy.top</span>
           <span className="font-mono-tab text-[11px]">
-            本地自动保存 · 纯静态构建，可随时部署至自定义域名
+            本地自动保存 · 支持 #/tabs/&lt;id&gt; 书签直达
           </span>
         </div>
       </footer>
