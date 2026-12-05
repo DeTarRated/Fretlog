@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f7f5f0;
+  --surface: #ffffff;
+  --surface-subtle: #f1eee7;
+  --surface-elevated: #fcfbf8;
+  --border: #e5e0d5;
+  --border-strong: #d4cdc0;
+  --ink: #191816;
+  --ink-secondary: #5c574f;
+  --ink-muted: #8a8378;
+  --accent: #c45630;
+  --accent-soft: #f6e7e0;
+  --accent-ink: #ffffff;
+  --slate: #3b5978;
+  --slate-soft: #e6eef5;
+  --sage: #3d6b52;
+  --sage-soft: #e4f0e9;
+  --tab-bg: #faf8f4;
+}
+
+.dark {
+  --bg: #111110;
+  --surface: #181816;
+  --surface-subtle: #20201d;
+  --surface-elevated: #1e1e1b;
+  --border: #2a2925;
+  --border-strong: #3a3832;
+  --ink: #efece6;
+  --ink-secondary: #a8a298;
+  --ink-muted: #767067;
+  --accent: #de734d;
+  --accent-soft: #2e1d17;
+  --accent-ink: #141210;
+  --slate: #7ea3c8;
+  --slate-soft: #1a242e;
+  --sage: #73ad8d;
+  --sage-soft: #192920;
+  --tab-bg: #141412;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg);
+    color: var(--ink);
+  }
+}
+
+.font-serif-editorial {
+  font-family: 'Instrument Serif', 'Noto Serif SC', Georgia, serif;
+}
+
+.font-mono-tab {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-ligatures: none;
+}
+
+/* Custom minimal scrollbars for TAB blocks */
+.tab-scroll::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+
+.tab-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tab-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+/* Subtle dot pattern for studio cards */
+.studio-grid {
+  background-image: radial-gradient(var(--border) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
