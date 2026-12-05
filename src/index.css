@@ -91,3 +91,25 @@
   background-image: radial-gradient(var(--border) 1px, transparent 1px);
   background-size: 18px 18px;
 }
+
+/* alphaTab Guitar Pro player cursors & highlights */
+.at-cursor-bar {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-radius: 4px;
+}
+
+.at-cursor-beat {
+  background: var(--accent);
+  opacity: 0.78;
+  width: 2.5px !important;
+  border-radius: 999px;
+}
+
+.at-selection div {
+  background: color-mix(in srgb, var(--slate) 18%, transparent);
+}
+
+.at-highlight * {
+  fill: var(--accent) !important;
+  stroke: var(--accent) !important;
+}

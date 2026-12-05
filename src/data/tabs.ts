@@ -186,29 +186,23 @@ E|--------------------------------|--------------------------------|`,
   },
   {
     id: 'song-chronostasis',
-    title: 'クロノスタシス · 和弦色彩练习',
+    title: 'クロノスタシス (Chronostasis)',
     artist: 'きのこ帝国 (蘑菇帝国)',
     category: 'song',
+    format: 'gp',
+    gpUrl: 'tabs/chronostasis.gp',
+    gpFileName: 'Chronostasis.gp',
     genre: 'Shoegaze / Dream Pop',
     tuning: 'Standard (E A D G B e)',
     capo: 0,
-    bpm: 92,
-    difficulty: 2,
-    tags: ['蘑菇帝国', 'Week 4', '清音分解', '色彩和弦'],
+    bpm: 173,
+    difficulty: 3,
+    tags: ['蘑菇帝国', 'Guitar Pro', '双吉他清音', 'Week 4'],
     favorite: true,
     sourceUrl: 'https://www.ufret.jp/song.php?data=51620',
-    sourceLabel: 'U-FRET 初学者和弦谱',
-    notes: '体会 m7、maj7、add9 与普通三和弦的听感差别。保持清音，加一点 Chorus / Delay 就能很有氛围，切忌用大失真盖掉细节。',
-    content: `# 《クロノスタシス》学习备忘
-# 推荐音色：Clean + 轻微 Chorus / Delay（保持干声清晰）
-
-[练习重点]
-• 先用最稳的开放/简化和弦走完 4 小节循环，记住低音走向。
-• 挑选一个重复度高的清音片段，用稳定的交替拨弦做分解循环。
-• 听感目标：能分辨出普通三和弦与延伸和弦（m7 / maj7）的情绪差别。
-
-[备忘 / 收藏片段]
-(点击「编辑」直接粘贴你喜欢的简化和弦或前奏 TAB)`,
+    sourceLabel: 'U-FRET 简化和弦参考',
+    notes: '完整 Guitar Pro 8 多轨乐谱（两把 Clean Guitar + Electric Bass，158 小节）。建议先降速至 0.5x 或 0.75x，在谱面上拖动框选 4～8 小节循环练习清音分解与双吉他配合。',
+    content: '',
     updatedAt: '2026-12-05',
     isBuiltin: true,
   },

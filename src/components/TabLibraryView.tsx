@@ -4,6 +4,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  FileAudio2,
   Heart,
   Minus,
   Pause,
@@ -17,9 +18,12 @@ import {
 } from 'lucide-react';
 import type { GuitarTab, TabCategory } from '../types';
 import { PrecisionMetronome } from '../utils/audio';
+import { deleteGpFile, saveGpFile } from '../utils/gpStorage';
+import { GuitarProViewer } from './GuitarProViewer';
 
 interface TabLibraryViewProps {
   tabs: GuitarTab[];
+  darkMode: boolean;
   onSaveTab: (tab: GuitarTab) => void;
   onDeleteTab: (id: string) => void;
   onToggleFavorite: (id: string) => void;
@@ -46,6 +50,7 @@ function createEmptyTab(): GuitarTab {
     title: '',
     artist: '',
     category: 'song',
+    format: 'text',
     genre: '日系独立 / 摇滚',
     tuning: 'Standard (E A D G B e)',
     capo: 0,
@@ -63,6 +68,7 @@ function createEmptyTab(): GuitarTab {
 
 export function TabLibraryView({
   tabs,
+  darkMode,
   onSaveTab,
   onDeleteTab,
   onToggleFavorite,
@@ -71,25 +77,27 @@ export function TabLibraryView({
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<TabCategory | 'all'>('all');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
-  const [selectedId, setSelectedId] = useState<string>(tabs[0]?.id ?? '');
+  const [selectedId, setSelectedId] = useState<string>('song-chronostasis');
 
-  // Reader controls
+  // Reader controls (for text tabs)
   const [fontSize, setFontSize] = useState<number>(14);
   const [copied, setCopied] = useState(false);
   const [autoScroll, setAutoScroll] = useState(false);
-  const [scrollSpeed, setScrollSpeed] = useState<number>(28); // px per second
+  const [scrollSpeed, setScrollSpeed] = useState<number>(28);
   const tabReaderRef = useRef<HTMLDivElement | null>(null);
 
-  // Inline mini metronome
+  // Inline mini metronome (for text tabs)
   const [metroPlaying, setMetroPlaying] = useState(false);
   const [metroBpm, setMetroBpm] = useState<number>(80);
   const [activeBeat, setActiveBeat] = useState<number>(-1);
   const metroRef = useRef<PrecisionMetronome | null>(null);
 
-  // Modal editor
+  // Modal editor & file uploads
   const [editingTab, setEditingTab] = useState<GuitarTab | null>(null);
   const [tagsInput, setTagsInput] = useState('');
+  const [importingGp, setImportingGp] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const gpInputRef = useRef<HTMLInputElement | null>(null);
 
   const filteredTabs = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -109,13 +117,18 @@ export function TabLibraryView({
   const activeTab =
     filteredTabs.find((t) => t.id === selectedId) ?? filteredTabs[0] ?? tabs[0] ?? null;
 
-  // Sync metronome BPM when switching tabs
+  const isGpTab = activeTab?.format === 'gp' && Boolean(activeTab.gpUrl || activeTab.gpStorageId);
+
+  // Sync metronome BPM & stop text tools when switching tabs
   useEffect(() => {
     if (activeTab) {
       setMetroBpm(activeTab.bpm);
       setAutoScroll(false);
+      if (activeTab.format === 'gp') {
+        setMetroPlaying(false);
+      }
     }
-  }, [activeTab?.id]);
+  }, [activeTab?.id, activeTab?.format]);
 
   // Mini metronome lifecycle
   useEffect(() => {
@@ -145,9 +158,9 @@ export function TabLibraryView({
     };
   }, []);
 
-  // Auto-scroll loop
+  // Auto-scroll loop for text tabs
   useEffect(() => {
-    if (!autoScroll) return;
+    if (!autoScroll || isGpTab) return;
     let frameId = 0;
     let lastTime = performance.now();
 
@@ -167,7 +180,7 @@ export function TabLibraryView({
 
     frameId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frameId);
-  }, [autoScroll, scrollSpeed]);
+  }, [autoScroll, scrollSpeed, isGpTab]);
 
   const openCreateModal = () => {
     const fresh = createEmptyTab();
@@ -201,6 +214,64 @@ export function TabLibraryView({
     onSaveTab(saved);
     setSelectedId(saved.id);
     setEditingTab(null);
+  };
+
+  const handleImportGpFile = async (file: File) => {
+    setImportingGp(true);
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const storageId = `gp-${Date.now()}`;
+      await saveGpFile(storageId, bytes);
+
+      let title = file.name.replace(/\.(gp|gpx|gp5|gp4|gp3|gtp)$/i, '');
+      let artist = '本地导入';
+      let bpm = 100;
+      let tracksCount = 1;
+
+      try {
+        const alphaTab = await import('@coderline/alphatab');
+        const score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(bytes);
+        if (score.title?.trim()) title = score.title.trim();
+        if (score.artist?.trim()) artist = score.artist.trim();
+        if (score.tempo > 0) bpm = score.tempo;
+        tracksCount = score.tracks.length;
+      } catch {
+        // Fallback to filename metadata if quick parse fails
+      }
+
+      const newTab: GuitarTab = {
+        id: storageId,
+        title,
+        artist,
+        category: 'song',
+        format: 'gp',
+        gpStorageId: storageId,
+        gpFileName: file.name,
+        genre: 'Guitar Pro 乐谱',
+        tuning: 'Standard (按谱面音轨)',
+        capo: 0,
+        bpm,
+        difficulty: 3,
+        tags: ['Guitar Pro', `${tracksCount} 音轨`],
+        favorite: false,
+        notes: `已导入本地文件 ${file.name}（保存在当前浏览器本地，不上传服务器）。支持切换音轨、变速播放与框选小节循环。`,
+        content: '',
+        updatedAt: new Date().toISOString().slice(0, 10),
+      };
+
+      onSaveTab(newTab);
+      setSelectedId(newTab.id);
+    } finally {
+      setImportingGp(false);
+    }
+  };
+
+  const handleDelete = (tab: GuitarTab) => {
+    if (!window.confirm(`确定删除《${tab.title}》吗？`)) return;
+    if (tab.gpStorageId) {
+      void deleteGpFile(tab.gpStorageId);
+    }
+    onDeleteTab(tab.id);
   };
 
   const handleCopyContent = async () => {
@@ -248,30 +319,52 @@ export function TabLibraryView({
       <div className="flex flex-col gap-4 rounded-2xl border bg-[var(--surface)] p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="font-mono-tab text-xs uppercase tracking-widest text-[var(--accent)]">
-            Personal Tab Archive
+            Personal Tab Archive · Guitar Pro & Text
           </p>
           <h1 className="mt-1 font-serif-editorial text-3xl text-[var(--ink)]">
-            收藏的 TAB 谱与练习笔记
+            收藏的 TAB 谱与专业乐谱库
           </h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            disabled={importingGp}
+            onClick={() => gpInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 py-2 text-xs font-medium text-[var(--accent-ink)] transition hover:opacity-90 cursor-pointer disabled:opacity-60"
+            title="导入本地 Guitar Pro 文件（.gp / .gpx / .gp5 / .gp4 / .gp3）"
+          >
+            <FileAudio2 className="h-3.5 w-3.5" />
+            <span>{importingGp ? '导入中…' : '导入 .gp 乐谱'}</span>
+          </button>
+          <input
+            ref={gpInputRef}
+            type="file"
+            accept=".gp,.gpx,.gp5,.gp4,.gp3,.gtp"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void handleImportGpFile(f);
+              e.target.value = '';
+            }}
+            className="hidden"
+          />
+
+          <button
+            type="button"
             onClick={openCreateModal}
             className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ink)] px-3.5 py-2 text-xs font-medium text-[var(--bg)] transition hover:opacity-90 cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>新建 TAB 谱</span>
+            <span>新建文本谱</span>
           </button>
           <button
             type="button"
             onClick={handleExportJson}
             className="inline-flex items-center gap-1.5 rounded-lg border bg-[var(--surface-elevated)] px-3 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)] cursor-pointer"
-            title="导出全部谱库备份为 JSON"
+            title="导出全部谱库元信息与文本谱备份为 JSON"
           >
             <Download className="h-3.5 w-3.5" />
-            <span>导出备份</span>
+            <span>导出</span>
           </button>
           <button
             type="button"
@@ -280,7 +373,7 @@ export function TabLibraryView({
             title="导入之前导出的 JSON 备份"
           >
             <Upload className="h-3.5 w-3.5" />
-            <span>导入</span>
+            <span>导入 JSON</span>
           </button>
           <input
             ref={fileInputRef}
@@ -293,7 +386,7 @@ export function TabLibraryView({
       </div>
 
       {/* Main Split Workspace */}
-      <div className="grid gap-6 lg:grid-cols-[330px_1fr] lg:items-start">
+      <div className="grid gap-6 lg:grid-cols-[310px_1fr] lg:items-start">
         {/* Left: Searchable Library List */}
         <aside className="rounded-2xl border bg-[var(--surface)] overflow-hidden">
           <div className="space-y-3 border-b p-4">
@@ -338,14 +431,15 @@ export function TabLibraryView({
             </div>
           </div>
 
-          <div className="max-h-[640px] divide-y overflow-y-auto tab-scroll">
+          <div className="max-h-[720px] divide-y overflow-y-auto tab-scroll">
             {filteredTabs.length === 0 ? (
               <div className="p-8 text-center text-xs text-[var(--ink-muted)]">
-                没有匹配的谱子，试试更换关键词或新建一份 TAB。
+                没有匹配的谱子，试试更换关键词、新建文本谱或导入 `.gp` 文件。
               </div>
             ) : (
               filteredTabs.map((tab) => {
                 const isSelected = activeTab?.id === tab.id;
+                const isGp = tab.format === 'gp';
                 return (
                   <button
                     key={tab.id}
@@ -359,8 +453,15 @@ export function TabLibraryView({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-medium text-[var(--ink)]">
-                          {tab.title}
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-sm font-medium text-[var(--ink)]">
+                            {tab.title}
+                          </span>
+                          {isGp && (
+                            <span className="shrink-0 rounded bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono-tab text-[9px] font-semibold uppercase text-[var(--accent)]">
+                              GP
+                            </span>
+                          )}
                         </div>
                         <div className="mt-0.5 truncate text-xs text-[var(--ink-secondary)]">
                           {tab.artist}
@@ -390,9 +491,9 @@ export function TabLibraryView({
           </div>
         </aside>
 
-        {/* Right: TAB Reader & Performance Stage */}
+        {/* Right: TAB Reader / Guitar Pro Stage */}
         {activeTab ? (
-          <section className="rounded-2xl border bg-[var(--surface)] overflow-hidden">
+          <section className="rounded-2xl border bg-[var(--surface)] overflow-hidden min-w-0">
             {/* Header Meta */}
             <div className="border-b p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -401,6 +502,11 @@ export function TabLibraryView({
                     <span className="rounded bg-[var(--surface-subtle)] px-2 py-0.5 font-mono-tab text-[11px] text-[var(--ink-secondary)]">
                       {CATEGORY_LABELS[activeTab.category]}
                     </span>
+                    {isGpTab && (
+                      <span className="rounded bg-[var(--accent-soft)] px-2 py-0.5 font-mono-tab text-[11px] font-semibold text-[var(--accent)]">
+                        Guitar Pro 交互谱
+                      </span>
+                    )}
                     <span className="text-xs text-[var(--ink-muted)]">{activeTab.genre}</span>
                   </div>
                   <h2 className="mt-1.5 font-serif-editorial text-2xl sm:text-3xl text-[var(--ink)]">
@@ -426,17 +532,13 @@ export function TabLibraryView({
                     type="button"
                     onClick={() => openEditModal(activeTab)}
                     className="rounded-lg border bg-[var(--surface-elevated)] p-2 text-[var(--ink-secondary)] hover:text-[var(--ink)] cursor-pointer"
-                    title="编辑谱子"
+                    title="编辑元信息或笔记"
                   >
                     <Pencil className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (window.confirm(`确定删除《${activeTab.title}》吗？`)) {
-                        onDeleteTab(activeTab.id);
-                      }
-                    }}
+                    onClick={() => handleDelete(activeTab)}
                     className="rounded-lg border bg-[var(--surface-elevated)] p-2 text-[var(--ink-secondary)] hover:text-red-600 cursor-pointer"
                     title="删除谱子"
                   >
@@ -456,6 +558,11 @@ export function TabLibraryView({
                 <span className="rounded-md border bg-[var(--surface-subtle)] px-2.5 py-1 font-mono-tab text-[var(--ink-secondary)]">
                   难度 {activeTab.difficulty}/5
                 </span>
+                {activeTab.gpFileName && (
+                  <span className="rounded-md border bg-[var(--surface-subtle)] px-2.5 py-1 font-mono-tab text-[var(--ink-secondary)]">
+                    {activeTab.gpFileName}
+                  </span>
+                )}
                 {activeTab.sourceUrl && (
                   <a
                     href={activeTab.sourceUrl}
@@ -476,126 +583,143 @@ export function TabLibraryView({
               )}
             </div>
 
-            {/* Performance Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-[var(--surface-elevated)] px-5 py-3">
-              {/* Inline Metronome */}
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setMetroPlaying((p) => !p)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
-                    metroPlaying
-                      ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                      : 'border bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-subtle)]'
-                  }`}
-                >
-                  {metroPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                  <span className="font-mono-tab">{metroBpm} BPM</span>
-                </button>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setMetroBpm((b) => Math.max(40, b - 5))}
-                    className="rounded border bg-[var(--surface)] px-1.5 py-1 font-mono-tab text-[11px] text-[var(--ink-secondary)] cursor-pointer"
-                  >
-                    -5
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMetroBpm((b) => Math.min(220, b + 5))}
-                    className="rounded border bg-[var(--surface)] px-1.5 py-1 font-mono-tab text-[11px] text-[var(--ink-secondary)] cursor-pointer"
-                  >
-                    +5
-                  </button>
-                </div>
-                {metroPlaying && (
-                  <div className="flex items-center gap-1 pl-1">
-                    {[0, 1, 2, 3].map((b) => (
-                      <span
-                        key={b}
-                        className={`h-2 w-2 rounded-full transition-transform ${
-                          activeBeat === b
-                            ? b === 0
-                              ? 'scale-125 bg-[var(--accent)]'
-                              : 'scale-110 bg-[var(--ink)]'
-                            : 'bg-[var(--border-strong)]'
-                        }`}
-                      />
-                    ))}
+            {/* Body: Guitar Pro Viewer OR Classic Monospace Text TAB */}
+            {isGpTab ? (
+              <GuitarProViewer
+                gpUrl={activeTab.gpUrl}
+                gpStorageId={activeTab.gpStorageId}
+                darkMode={darkMode}
+              />
+            ) : (
+              <>
+                {/* Performance Toolbar for Text TABs */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-[var(--surface-elevated)] px-5 py-3">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setMetroPlaying((p) => !p)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+                        metroPlaying
+                          ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                          : 'border bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-subtle)]'
+                      }`}
+                    >
+                      {metroPlaying ? (
+                        <Pause className="h-3.5 w-3.5" />
+                      ) : (
+                        <Play className="h-3.5 w-3.5" />
+                      )}
+                      <span className="font-mono-tab">{metroBpm} BPM</span>
+                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setMetroBpm((b) => Math.max(40, b - 5))}
+                        className="rounded border bg-[var(--surface)] px-1.5 py-1 font-mono-tab text-[11px] text-[var(--ink-secondary)] cursor-pointer"
+                      >
+                        -5
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMetroBpm((b) => Math.min(220, b + 5))}
+                        className="rounded border bg-[var(--surface)] px-1.5 py-1 font-mono-tab text-[11px] text-[var(--ink-secondary)] cursor-pointer"
+                      >
+                        +5
+                      </button>
+                    </div>
+                    {metroPlaying && (
+                      <div className="flex items-center gap-1 pl-1">
+                        {[0, 1, 2, 3].map((b) => (
+                          <span
+                            key={b}
+                            className={`h-2 w-2 rounded-full transition-transform ${
+                              activeBeat === b
+                                ? b === 0
+                                  ? 'scale-125 bg-[var(--accent)]'
+                                  : 'scale-110 bg-[var(--ink)]'
+                                : 'bg-[var(--border-strong)]'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
 
-              {/* Scroll, Font size, Copy */}
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAutoScroll((s) => !s)}
-                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
-                    autoScroll
-                      ? 'border-[var(--sage)] bg-[var(--sage-soft)] text-[var(--sage)]'
-                      : 'bg-[var(--surface)] text-[var(--ink-secondary)] hover:text-[var(--ink)]'
-                  }`}
-                >
-                  {autoScroll ? '停止滚屏' : '自动滚屏'}
-                </button>
-                {autoScroll && (
-                  <input
-                    type="range"
-                    min={12}
-                    max={70}
-                    value={scrollSpeed}
-                    onChange={(e) => setScrollSpeed(Number(e.target.value))}
-                    className="w-16 accent-[var(--sage)]"
-                    title="滚屏速度"
-                  />
-                )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setAutoScroll((s) => !s)}
+                      className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                        autoScroll
+                          ? 'border-[var(--sage)] bg-[var(--sage-soft)] text-[var(--sage)]'
+                          : 'bg-[var(--surface)] text-[var(--ink-secondary)] hover:text-[var(--ink)]'
+                      }`}
+                    >
+                      {autoScroll ? '停止滚屏' : '自动滚屏'}
+                    </button>
+                    {autoScroll && (
+                      <input
+                        type="range"
+                        min={12}
+                        max={70}
+                        value={scrollSpeed}
+                        onChange={(e) => setScrollSpeed(Number(e.target.value))}
+                        className="w-16 accent-[var(--sage)]"
+                        title="滚屏速度"
+                      />
+                    )}
 
-                <div className="flex items-center rounded-lg border bg-[var(--surface)]">
-                  <button
-                    type="button"
-                    onClick={() => setFontSize((f) => Math.max(11, f - 1))}
-                    className="px-2 py-1.5 text-[var(--ink-secondary)] hover:text-[var(--ink)] cursor-pointer"
-                    title="缩小字号"
-                  >
-                    <Minus className="h-3 w-3" />
-                  </button>
-                  <span className="font-mono-tab text-[11px] text-[var(--ink-muted)] px-1">
-                    {fontSize}px
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setFontSize((f) => Math.min(20, f + 1))}
-                    className="px-2 py-1.5 text-[var(--ink-secondary)] hover:text-[var(--ink)] cursor-pointer"
-                    title="放大字号"
-                  >
-                    <Plus className="h-3 w-3" />
-                  </button>
+                    <div className="flex items-center rounded-lg border bg-[var(--surface)]">
+                      <button
+                        type="button"
+                        onClick={() => setFontSize((f) => Math.max(11, f - 1))}
+                        className="px-2 py-1.5 text-[var(--ink-secondary)] hover:text-[var(--ink)] cursor-pointer"
+                        title="缩小字号"
+                      >
+                        <Minus className="h-3 w-3" />
+                      </button>
+                      <span className="font-mono-tab text-[11px] text-[var(--ink-muted)] px-1">
+                        {fontSize}px
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setFontSize((f) => Math.min(20, f + 1))}
+                        className="px-2 py-1.5 text-[var(--ink-secondary)] hover:text-[var(--ink)] cursor-pointer"
+                        title="放大字号"
+                      >
+                        <Plus className="h-3 w-3" />
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleCopyContent}
+                      className="inline-flex items-center gap-1 rounded-lg border bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink)] cursor-pointer"
+                    >
+                      {copied ? (
+                        <Check className="h-3.5 w-3.5 text-[var(--sage)]" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      <span>{copied ? '已复制' : '复制'}</span>
+                    </button>
+                  </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleCopyContent}
-                  className="inline-flex items-center gap-1 rounded-lg border bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink)] cursor-pointer"
+                {/* Monospace TAB Stage */}
+                <div
+                  ref={tabReaderRef}
+                  className="max-h-[540px] overflow-auto bg-[var(--tab-bg)] p-5 sm:p-7 tab-scroll"
                 >
-                  {copied ? <Check className="h-3.5 w-3.5 text-[var(--sage)]" /> : <Copy className="h-3.5 w-3.5" />}
-                  <span>{copied ? '已复制' : '复制'}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Monospace TAB Stage */}
-            <div
-              ref={tabReaderRef}
-              className="max-h-[540px] overflow-auto bg-[var(--tab-bg)] p-5 sm:p-7 tab-scroll"
-            >
-              <pre
-                className="font-mono-tab leading-[1.75] text-[var(--ink)] whitespace-pre"
-                style={{ fontSize: `${fontSize}px` }}
-              >
-                {activeTab.content}
-              </pre>
-            </div>
+                  <pre
+                    className="font-mono-tab leading-[1.75] text-[var(--ink)] whitespace-pre"
+                    style={{ fontSize: `${fontSize}px` }}
+                  >
+                    {activeTab.content}
+                  </pre>
+                </div>
+              </>
+            )}
 
             {/* Tags Footer */}
             {activeTab.tags.length > 0 && (
@@ -616,7 +740,7 @@ export function TabLibraryView({
           </section>
         ) : (
           <div className="rounded-2xl border bg-[var(--surface)] p-12 text-center text-sm text-[var(--ink-muted)]">
-            谱库为空，点击右上角「新建 TAB 谱」开始收藏你的第一份谱子。
+            谱库为空，点击右上角「导入 .gp 乐谱」或「新建文本谱」开始收藏。
           </div>
         )}
       </div>
@@ -630,7 +754,7 @@ export function TabLibraryView({
           >
             <div className="flex items-center justify-between border-b px-6 py-4">
               <h3 className="font-serif-editorial text-xl text-[var(--ink)]">
-                {tabs.some((t) => t.id === editingTab.id) ? '编辑 TAB 谱' : '新建 TAB 谱'}
+                {tabs.some((t) => t.id === editingTab.id) ? '编辑 TAB 谱' : '新建文本 TAB 谱'}
               </h3>
               <button
                 type="button"
@@ -704,7 +828,10 @@ export function TabLibraryView({
                     max={12}
                     value={editingTab.capo}
                     onChange={(e) =>
-                      setEditingTab({ ...editingTab, capo: Math.max(0, Number(e.target.value) || 0) })
+                      setEditingTab({
+                        ...editingTab,
+                        capo: Math.max(0, Number(e.target.value) || 0),
+                      })
                     }
                     className="w-full rounded-lg border bg-[var(--surface-subtle)] px-2.5 py-2 font-mono-tab text-xs text-[var(--ink)]"
                   />
@@ -787,30 +914,32 @@ export function TabLibraryView({
                 />
               </label>
 
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[var(--ink-secondary)]">TAB / 和弦谱内容（等宽排版）</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setEditingTab({
-                        ...editingTab,
-                        content: `${editingTab.content.trimEnd()}\n\n${BLANK_TAB_BLOCK}`,
-                      })
-                    }
-                    className="font-mono-tab text-[11px] text-[var(--accent)] hover:underline cursor-pointer"
-                  >
-                    + 插入空白六线谱小节
-                  </button>
+              {editingTab.format !== 'gp' && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[var(--ink-secondary)]">TAB / 和弦谱内容（等宽排版）</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingTab({
+                          ...editingTab,
+                          content: `${editingTab.content.trimEnd()}\n\n${BLANK_TAB_BLOCK}`,
+                        })
+                      }
+                      className="font-mono-tab text-[11px] text-[var(--accent)] hover:underline cursor-pointer"
+                    >
+                      + 插入空白六线谱小节
+                    </button>
+                  </div>
+                  <textarea
+                    rows={11}
+                    value={editingTab.content}
+                    onChange={(e) => setEditingTab({ ...editingTab, content: e.target.value })}
+                    spellCheck={false}
+                    className="w-full rounded-xl border bg-[var(--tab-bg)] p-3.5 font-mono-tab text-xs leading-relaxed text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
+                  />
                 </div>
-                <textarea
-                  rows={11}
-                  value={editingTab.content}
-                  onChange={(e) => setEditingTab({ ...editingTab, content: e.target.value })}
-                  spellCheck={false}
-                  className="w-full rounded-xl border bg-[var(--tab-bg)] p-3.5 font-mono-tab text-xs leading-relaxed text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
-                />
-              </div>
+              )}
             </div>
 
             <div className="flex items-center justify-end gap-2 border-t px-6 py-4">

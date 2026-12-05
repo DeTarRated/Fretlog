@@ -28,11 +28,19 @@ export interface ChordShape {
 
 export type TabCategory = 'song' | 'exercise' | 'riff';
 
+export type TabFormat = 'text' | 'gp';
+
 export interface GuitarTab {
   id: string;
   title: string;
   artist: string;
   category: TabCategory;
+  format?: TabFormat;
+  /** Built-in static Guitar Pro file path relative to site base (e.g. 'tabs/chronostasis.gp') */
+  gpUrl?: string;
+  /** User-uploaded Guitar Pro file key stored locally in IndexedDB */
+  gpStorageId?: string;
+  gpFileName?: string;
   genre: string;
   tuning: string;
   capo: number;

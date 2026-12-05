@@ -50,6 +50,19 @@ export function App() {
     document.documentElement.classList.toggle('dark', darkMode);
   }, [darkMode]);
 
+  // Upgrade previously cached Chronostasis text entry to the built-in Guitar Pro 8 score
+  useEffect(() => {
+    const builtinChrono = INITIAL_TABS.find((t) => t.id === 'song-chronostasis');
+    if (!builtinChrono) return;
+    setTabs((prev) => {
+      const existing = prev.find((t) => t.id === 'song-chronostasis');
+      if (existing && existing.format !== 'gp') {
+        return prev.map((t) => (t.id === 'song-chronostasis' ? builtinChrono : t));
+      }
+      return prev;
+    });
+  }, [setTabs]);
+
   const toggleDay = (id: string) => {
     setCompletedDays((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
@@ -199,6 +212,7 @@ export function App() {
         {activeNav === 'tabs' && (
           <TabLibraryView
             tabs={tabs}
+            darkMode={darkMode}
             onSaveTab={handleSaveTab}
             onDeleteTab={handleDeleteTab}
             onToggleFavorite={handleToggleFavorite}
