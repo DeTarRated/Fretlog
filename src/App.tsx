@@ -84,16 +84,23 @@ export function App() {
     document.documentElement.classList.toggle('dark', darkMode);
   }, [darkMode]);
 
-  // Upgrade previously cached Chronostasis text entry to the built-in Guitar Pro 8 score
+  // Upgrade previously cached built-in text entries to their Guitar Pro interactive scores
   useEffect(() => {
-    const builtinChrono = INITIAL_TABS.find((t) => t.id === 'song-chronostasis');
-    if (!builtinChrono) return;
+    const builtinGpMap = new Map(
+      INITIAL_TABS.filter((t) => t.isBuiltin && t.format === 'gp').map((t) => [t.id, t])
+    );
+    if (builtinGpMap.size === 0) return;
     setTabs((prev) => {
-      const existing = prev.find((t) => t.id === 'song-chronostasis');
-      if (existing && existing.format !== 'gp') {
-        return prev.map((t) => (t.id === 'song-chronostasis' ? builtinChrono : t));
-      }
-      return prev;
+      let changed = false;
+      const next = prev.map((t) => {
+        const upgraded = builtinGpMap.get(t.id);
+        if (upgraded && t.format !== 'gp') {
+          changed = true;
+          return { ...upgraded, favorite: t.favorite };
+        }
+        return t;
+      });
+      return changed ? next : prev;
     });
   }, [setTabs]);
 

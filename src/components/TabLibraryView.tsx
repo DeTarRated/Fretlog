@@ -618,7 +618,7 @@ export function TabLibraryView({
               </div>
 
               {activeTab.notes && (
-                <p className="rounded-xl bg-[var(--surface-subtle)] px-4 py-3 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                <p className="whitespace-pre-line rounded-xl bg-[var(--surface-subtle)] px-4 py-3 text-xs leading-relaxed text-[var(--ink-secondary)]">
                   {activeTab.notes}
                 </p>
               )}
@@ -627,6 +627,7 @@ export function TabLibraryView({
             {/* Body: Guitar Pro Viewer OR Classic Monospace Text TAB */}
             {isGpTab ? (
               <GuitarProViewer
+                key={activeTab.id}
                 gpUrl={activeTab.gpUrl}
                 gpStorageId={activeTab.gpStorageId}
                 darkMode={darkMode}
@@ -946,12 +947,12 @@ export function TabLibraryView({
 
               <label className="block space-y-1 text-xs">
                 <span className="text-[var(--ink-secondary)]">练习提示 / 音色备注</span>
-                <input
-                  type="text"
+                <textarea
+                  rows={3}
                   value={editingTab.notes}
                   onChange={(e) => setEditingTab({ ...editingTab, notes: e.target.value })}
                   placeholder="记录音色设置、难点小节、扫弦节奏型等"
-                  className="w-full rounded-lg border bg-[var(--surface-subtle)] px-3 py-2 text-xs text-[var(--ink)]"
+                  className="w-full rounded-lg border bg-[var(--surface-subtle)] px-3 py-2 text-xs leading-relaxed text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
                 />
               </label>
 
