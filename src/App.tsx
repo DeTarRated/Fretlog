@@ -84,15 +84,25 @@ export function App() {
     document.documentElement.classList.toggle('dark', darkMode);
   }, [darkMode]);
 
-  // Upgrade previously cached built-in text entries to their Guitar Pro interactive scores
+  // Sync newly added built-in tabs and upgrade previously cached built-in text entries to GP scores
   useEffect(() => {
+    const knownKey = 'fretlog:known-builtins';
+    let knownIds: Set<string>;
+    try {
+      const raw = window.localStorage.getItem(knownKey);
+      knownIds = new Set(raw ? (JSON.parse(raw) as string[]) : []);
+    } catch {
+      knownIds = new Set();
+    }
+
     const builtinGpMap = new Map(
       INITIAL_TABS.filter((t) => t.isBuiltin && t.format === 'gp').map((t) => [t.id, t])
     );
-    if (builtinGpMap.size === 0) return;
+
     setTabs((prev) => {
       let changed = false;
-      const next = prev.map((t) => {
+      const existingIds = new Set(prev.map((t) => t.id));
+      let next = prev.map((t) => {
         const upgraded = builtinGpMap.get(t.id);
         if (upgraded && t.format !== 'gp') {
           changed = true;
@@ -100,6 +110,27 @@ export function App() {
         }
         return t;
       });
+
+      const missingBuiltins = INITIAL_TABS.filter(
+        (t) => t.isBuiltin && !existingIds.has(t.id) && !knownIds.has(t.id)
+      );
+      if (missingBuiltins.length > 0) {
+        changed = true;
+        const chronoIdx = next.findIndex((t) => t.id === 'song-chronostasis');
+        const insertAt = chronoIdx >= 0 ? chronoIdx + 1 : next.length;
+        next = [...next.slice(0, insertAt), ...missingBuiltins, ...next.slice(insertAt)];
+      }
+
+      try {
+        const updatedKnown = new Set([
+          ...knownIds,
+          ...INITIAL_TABS.filter((t) => t.isBuiltin).map((t) => t.id),
+        ]);
+        window.localStorage.setItem(knownKey, JSON.stringify([...updatedKnown]));
+      } catch {
+        // Ignore storage write errors
+      }
+
       return changed ? next : prev;
     });
   }, [setTabs]);
