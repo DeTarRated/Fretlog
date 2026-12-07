@@ -80,7 +80,7 @@ export function GuitarProViewer({ gpUrl, gpStorageId, darkMode }: GuitarProViewe
   const [looping, setLooping] = useState<boolean>(false);
   const [metronomeOn, setMetronomeOn] = useState<boolean>(false);
   const [countInOn, setCountInOn] = useState<boolean>(false);
-  const [tabOnly, setTabOnly] = useState<boolean>(false);
+  const [showStandardNotation, setShowStandardNotation] = useState<boolean>(false);
   const [horizontalLayout, setHorizontalLayout] = useState<boolean>(false);
   const [scale, setScale] = useState<number>(0.95);
 
@@ -137,7 +137,7 @@ export function GuitarProViewer({ gpUrl, gpStorageId, darkMode }: GuitarProViewe
           },
           display: {
             scale: 0.95,
-            staveProfile: alphaTab.StaveProfile.ScoreTab,
+            staveProfile: alphaTab.StaveProfile.Tab,
             layoutMode: alphaTab.LayoutMode.Page,
             resources: colors,
           },
@@ -274,11 +274,11 @@ export function GuitarProViewer({ gpUrl, gpStorageId, darkMode }: GuitarProViewe
     const api = apiRef.current;
     const mod = alphaTabModRef.current;
     if (!api || !mod) return;
-    const next = !tabOnly;
-    setTabOnly(next);
+    const next = !showStandardNotation;
+    setShowStandardNotation(next);
     api.settings.display.staveProfile = next
-      ? mod.StaveProfile.Tab
-      : mod.StaveProfile.ScoreTab;
+      ? mod.StaveProfile.ScoreTab
+      : mod.StaveProfile.Tab;
     api.updateSettings();
     api.render();
   };
@@ -451,14 +451,14 @@ export function GuitarProViewer({ gpUrl, gpStorageId, darkMode }: GuitarProViewe
               type="button"
               onClick={handleToggleStaveProfile}
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs transition cursor-pointer ${
-                tabOnly
+                showStandardNotation
                   ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)]'
                   : 'bg-[var(--surface)] text-[var(--ink-secondary)] hover:text-[var(--ink)]'
               }`}
-              title="切换纯六线谱 / 五线谱+六线谱"
+              title="切换六线谱 / 五线+六线"
             >
               <Music2 className="h-3.5 w-3.5" />
-              <span>{tabOnly ? '纯六线谱' : '五线+六线'}</span>
+              <span>{showStandardNotation ? '五线+六线' : '六线谱'}</span>
             </button>
 
             <button

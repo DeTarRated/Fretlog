@@ -1,169 +1,114 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
-  ArrowRight,
   Check,
   CheckCircle2,
   Circle,
   Compass,
   Disc3,
   SlidersHorizontal,
-  Sparkles,
 } from 'lucide-react';
 import {
-  DAILY_ROUTINE,
   FUTURE_ROADMAP,
   MUSIC_TASTE_PROFILE,
   STAGE_CHECKLIST,
   STUDY_WEEKS,
   TONE_TIPS,
 } from '../data/studyPlan';
-import type { NavTab } from '../types';
+import type { GuitarTab } from '../types';
+import { FinderTabTile } from './FinderTabTile';
+import { TabScoreDetail } from './TabScoreDetail';
 
 interface StudyPlanViewProps {
+  tabs: GuitarTab[];
+  darkMode: boolean;
   completedDays: string[];
   onToggleDay: (dayId: string) => void;
   completedChecks: string[];
   onToggleCheck: (checkId: string) => void;
-  onNavigate: (tab: NavTab) => void;
-  totalTabsCount: number;
+  onToggleFavorite: (id: string) => void;
 }
 
 export function StudyPlanView({
+  tabs,
+  darkMode,
   completedDays,
   onToggleDay,
   completedChecks,
   onToggleCheck,
-  onNavigate,
-  totalTabsCount,
+  onToggleFavorite,
 }: StudyPlanViewProps) {
   const [activeWeek, setActiveWeek] = useState<number>(1);
+  const [selectedPracticeId, setSelectedPracticeId] = useState<string | null>(null);
+
+  const practiceTabs = useMemo(
+    () => tabs.filter((t) => t.category !== 'song'),
+    [tabs]
+  );
+
+  const activePracticeTab = selectedPracticeId
+    ? practiceTabs.find((t) => t.id === selectedPracticeId) ?? null
+    : null;
 
   const totalDays = STUDY_WEEKS.reduce((acc, w) => acc + w.days.length, 0);
-  const progressPct = Math.round((completedDays.length / totalDays) * 100);
   const checklistPct = Math.round((completedChecks.length / STAGE_CHECKLIST.length) * 100);
   const currentWeek = STUDY_WEEKS.find((w) => w.week === activeWeek) ?? STUDY_WEEKS[0];
 
+  if (activePracticeTab) {
+    return (
+      <TabScoreDetail
+        tab={activePracticeTab}
+        darkMode={darkMode}
+        backLabel="返回学习路线"
+        onBack={() => setSelectedPracticeId(null)}
+        onToggleFavorite={onToggleFavorite}
+      />
+    );
+  }
+
   return (
-    <div className="space-y-12 pb-16">
-      {/* Hero Editorial Section */}
-      <section className="rounded-2xl border bg-[var(--surface)] p-6 sm:p-10">
-        <div className="grid gap-8 lg:grid-cols-[1.35fr_0.9fr] lg:items-end">
-          <div className="space-y-4">
-            <div className="inline-flex items-center gap-2 rounded-full border bg-[var(--surface-subtle)] px-3 py-1 text-xs font-medium text-[var(--ink-secondary)]">
-              <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
-              <span>Shoegaze · 日系独立 · 动画摇滚学习路线</span>
-            </div>
-            <h1 className="font-serif-editorial text-3xl leading-tight tracking-tight text-[var(--ink)] sm:text-5xl">
-              先把和弦与律动弹干净，
-              <br />
-              再用一首喜欢的歌把它们串起来。
+    <div className="space-y-10 pb-16">
+      {/* 01 · Practice TABs (Exercises & Riffs) */}
+      <section className="space-y-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <div className="flex items-baseline gap-2.5">
+            <h1 className="font-serif-editorial text-2xl sm:text-3xl text-[var(--ink)]">
+              练习 TAB 谱
             </h1>
-            <p className="max-w-2xl text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-base">
-              每天 35 分钟、每周 5～6 天。现阶段把注意力留给开放与色彩和弦、均匀分解和弦和干净的 Power Chord，
-              把节奏与手型打牢，再去攻克更复杂的双吉他编配与 Midwest Emo 乐句。
-            </p>
-            <div className="flex flex-wrap gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => onNavigate('studio')}
-                className="inline-flex items-center gap-2 rounded-lg bg-[var(--ink)] px-4 py-2.5 text-sm font-medium text-[var(--bg)] transition hover:opacity-90 cursor-pointer"
-              >
-                <span>进入今日 35 分钟练习台</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('tabs')}
-                className="inline-flex items-center gap-2 rounded-lg border bg-[var(--surface)] px-4 py-2.5 text-sm font-medium text-[var(--ink)] transition hover:bg-[var(--surface-subtle)] cursor-pointer"
-              >
-                <span>打开我的 TAB 谱库 ({totalTabsCount})</span>
-              </button>
-            </div>
+            <span className="font-mono-tab text-xs text-[var(--ink-muted)]">
+              {practiceTabs.length} 项
+            </span>
           </div>
+          <span className="font-mono-tab text-xs text-[var(--ink-muted)]">
+            打卡 {completedDays.length}/{totalDays} 天
+          </span>
+        </div>
 
-          {/* Progress Metrics Panel */}
-          <div className="grid grid-cols-2 gap-3 rounded-xl border bg-[var(--surface-subtle)] p-4 sm:p-5">
-            <div className="rounded-lg bg-[var(--surface)] p-4 border">
-              <div className="text-xs text-[var(--ink-muted)]">四周打卡进度</div>
-              <div className="mt-1.5 flex items-baseline gap-1.5">
-                <span className="font-mono-tab text-2xl font-semibold text-[var(--ink)]">
-                  {completedDays.length}
-                </span>
-                <span className="font-mono-tab text-xs text-[var(--ink-muted)]">/ {totalDays} 天</span>
-              </div>
-              <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
-                <div
-                  className="h-full rounded-full bg-[var(--accent)] transition-all duration-300"
-                  style={{ width: `${progressPct}%` }}
+        <div className="rounded-2xl border bg-[var(--surface)] p-4 sm:p-6">
+          {practiceTabs.length === 0 ? (
+            <div className="py-10 text-center text-xs text-[var(--ink-muted)]">
+              暂无练习 TAB 谱。
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-4">
+              {practiceTabs.map((tab) => (
+                <FinderTabTile
+                  key={tab.id}
+                  tab={tab}
+                  compact
+                  onOpen={(clicked) => setSelectedPracticeId(clicked.id)}
                 />
-              </div>
+              ))}
             </div>
-
-            <div className="rounded-lg bg-[var(--surface)] p-4 border">
-              <div className="text-xs text-[var(--ink-muted)]">阶段目标达成</div>
-              <div className="mt-1.5 flex items-baseline gap-1.5">
-                <span className="font-mono-tab text-2xl font-semibold text-[var(--ink)]">
-                  {completedChecks.length}
-                </span>
-                <span className="font-mono-tab text-xs text-[var(--ink-muted)]">
-                  / {STAGE_CHECKLIST.length} 项
-                </span>
-              </div>
-              <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
-                <div
-                  className="h-full rounded-full bg-[var(--sage)] transition-all duration-300"
-                  style={{ width: `${checklistPct}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="col-span-2 rounded-lg bg-[var(--surface)] p-3.5 border">
-              <div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
-                <span>每日结构</span>
-                <span className="font-mono-tab text-[var(--ink)]">35 MIN</span>
-              </div>
-              <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-[var(--surface-subtle)]">
-                {DAILY_ROUTINE.map((step, idx) => {
-                  const palette = [
-                    'bg-[var(--ink-muted)]',
-                    'bg-[var(--accent)]',
-                    'bg-[var(--slate)]',
-                    'bg-[var(--sage)]',
-                    'bg-[var(--ink)]',
-                  ];
-                  return (
-                    <div
-                      key={step.id}
-                      className={palette[idx % palette.length]}
-                      style={{ width: `${(step.minutes / 35) * 100}%` }}
-                      title={`${step.title} (${step.minutes} 分钟)`}
-                    />
-                  );
-                })}
-              </div>
-              <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--ink-secondary)]">
-                {DAILY_ROUTINE.map((s) => (
-                  <span key={s.id}>
-                    {s.title.slice(0, 4)} {s.minutes}m
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
+          )}
         </div>
       </section>
 
-      {/* Four-Week Interactive Schedule */}
-      <section className="space-y-5">
+      {/* 02 · Four-Week Interactive Schedule */}
+      <section className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="font-mono-tab text-xs uppercase tracking-widest text-[var(--accent)]">
-              01 · 4-Week Curriculum
-            </p>
-            <h2 className="mt-1 font-serif-editorial text-2xl sm:text-3xl text-[var(--ink)]">
-              四周阶梯练习计划
-            </h2>
-          </div>
+          <h2 className="font-serif-editorial text-2xl sm:text-3xl text-[var(--ink)]">
+            四周阶梯练习计划
+          </h2>
 
           <div className="flex flex-wrap gap-2">
             {STUDY_WEEKS.map((w) => {
@@ -248,19 +193,14 @@ export function StudyPlanView({
         </div>
       </section>
 
-      {/* Two-column: Stage Checklist + Musical Taste & Tone */}
+      {/* 03 · Two-column: Stage Checklist + Musical Taste & Tone */}
       <section className="grid gap-6 lg:grid-cols-2">
         {/* Stage Checklist */}
         <div className="rounded-2xl border bg-[var(--surface)] p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <div>
-              <p className="font-mono-tab text-xs uppercase tracking-widest text-[var(--sage)]">
-                02 · Self Assessment
-              </p>
-              <h2 className="mt-1 font-serif-editorial text-2xl text-[var(--ink)]">
-                四周阶段自测清单
-              </h2>
-            </div>
+            <h2 className="font-serif-editorial text-2xl text-[var(--ink)]">
+              四周阶段自测清单
+            </h2>
             <span className="font-mono-tab text-sm font-medium text-[var(--ink-secondary)]">
               {checklistPct}%
             </span>
@@ -347,7 +287,7 @@ export function StudyPlanView({
                   key={stage.phase}
                   className="rounded-xl border bg-[var(--surface-elevated)] p-4 space-y-2"
                 >
-                  <div className="font-mono-tab text-[11px] uppercase text-[var(--slate)]">
+                  <div className="font-mono-tab text-xs uppercase text-[var(--slate)]">
                     {stage.phase}
                   </div>
                   <div className="text-sm font-semibold text-[var(--ink)]">{stage.title}</div>

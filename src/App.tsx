@@ -74,7 +74,7 @@ export function App() {
   }, []);
 
   const handleSelectTab = useCallback(
-    (tabId: string, replace = false) => {
+    (tabId?: string, replace = false) => {
       navigate('tabs', tabId, replace);
     },
     [navigate]
@@ -180,7 +180,7 @@ export function App() {
     setTabs((prev) => {
       const next = prev.filter((t) => t.id !== id);
       if (route.nav === 'tabs' && route.tabId === id) {
-        navigate('tabs', next[0]?.id, true);
+        navigate('tabs', undefined, true);
       }
       return next;
     });
@@ -249,20 +249,14 @@ export function App() {
           <nav className="hidden items-center gap-1 rounded-xl border bg-[var(--surface)] p-1 md:flex">
             {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
               const active = route.nav === id;
-              const href = buildHash(
-                id,
-                id === 'tabs' ? route.tabId ?? 'song-chronostasis' : undefined
-              );
+              const href = buildHash(id);
               return (
                 <a
                   key={id}
                   href={href}
                   onClick={(e) => {
                     e.preventDefault();
-                    navigate(
-                      id,
-                      id === 'tabs' ? route.tabId ?? 'song-chronostasis' : undefined
-                    );
+                    navigate(id);
                   }}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
                     active
@@ -293,20 +287,14 @@ export function App() {
         <nav className="flex items-center justify-around border-t bg-[var(--surface)] px-2 py-1.5 md:hidden">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             const active = route.nav === id;
-            const href = buildHash(
-              id,
-              id === 'tabs' ? route.tabId ?? 'song-chronostasis' : undefined
-            );
+            const href = buildHash(id);
             return (
               <a
                 key={id}
                 href={href}
                 onClick={(e) => {
                   e.preventDefault();
-                  navigate(
-                    id,
-                    id === 'tabs' ? route.tabId ?? 'song-chronostasis' : undefined
-                  );
+                  navigate(id);
                 }}
                 className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] font-medium transition ${
                   active ? 'text-[var(--accent)]' : 'text-[var(--ink-muted)]'
@@ -324,14 +312,13 @@ export function App() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-8 sm:px-6">
         {route.nav === 'plan' && (
           <StudyPlanView
+            tabs={tabs}
+            darkMode={darkMode}
             completedDays={completedDays}
             onToggleDay={toggleDay}
             completedChecks={completedChecks}
             onToggleCheck={toggleCheck}
-            onNavigate={(nav) =>
-              navigate(nav, nav === 'tabs' ? 'song-chronostasis' : undefined)
-            }
-            totalTabsCount={tabs.length}
+            onToggleFavorite={handleToggleFavorite}
           />
         )}
 
